@@ -1,0 +1,60 @@
+name: Build EXE + Installer
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout repo
+      uses: actions/checkout@v4
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        pip install pyinstaller
+        if exist requirements.txt pip install -r requirements.txt
+
+    - name: Build EXE
+      run: |
+        pyinstaller --onefile main.py
+
+    - name: Install Inno Setup
+      run: |
+        choco install innosetup -y
+
+    - name: Create installer script
+      run: |
+        echo [Setup] > installer.iss
+        echo AppName=MIPYME PANAMERICA >> installer.iss
+        echo AppVersion=1.0 >> installer.iss
+        echo DefaultDirName={pf}\MIPYME PANAMERICA >> installer.iss
+        echo DefaultGroupName=MIPYME PANAMERICA >> installer.iss
+        echo OutputDir=output >> installer.iss
+        echo OutputBaseFilename=setup_mipyme >> installer.iss
+        echo Compression=lzma >> installer.iss
+        echo SolidCompression=yes >> installer.iss
+
+        echo [Files] >> installer.iss
+        echo Source: "dist\\run.exe"; DestDir: "{app}"; Flags: ignoreversion >> installer.iss
+
+        echo [Icons] >> installer.iss
+        echo Name: "{group}\\MIPYME PANAMERICA"; Filename: "{app}\\run.exe" >> installer.iss
+        echo Name: "{commondesktop}\\MIPYME PANAMERICA"; Filename: "{app}\\run.exe" >> installer.iss
+
+    - name: Build Installer
+      run: |
+        iscc installer.iss
+
+    - name: Upload installer
+      uses: actions/upload-artifact@v4
+      with:
+        name: installer
+        path: output/
